@@ -1,0 +1,237 @@
+[
+  {
+    "id": "1777204344643",
+    "name": "第一关：新手训练场",
+    "cols": 12,
+    "rows": 10,
+    "grid": [
+      [
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"}
+      ],
+      [
+        {"type": "empty"},
+        {"type": "path"},
+        {"type": "path"},
+        {"type": "path"},
+        {"type": "path"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"}
+      ],
+      [
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "path"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"}
+      ],
+      [
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "path"},
+        {"type": "path"},
+        {"type": "path"},
+        {"type": "path"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"}
+      ],
+      [
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "path"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"}
+      ],
+      [
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "path"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"}
+      ],
+      [
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "path"},
+        {"type": "path"},
+        {"type": "path"},
+        {"type": "path"},
+        {"type": "empty"}
+      ],
+      [
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "path"},
+        {"type": "empty"}
+      ],
+      [
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "path"},
+        {"type": "empty"}
+      ],
+      [
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"},
+        {"type": "empty"}
+      ]
+    ],
+    "entry": {"row": 1, "col": 1},
+    "base": {"row": 8, "col": 10},
+    "path": [
+      {"row": 1, "col": 1},
+      {"row": 1, "col": 2},
+      {"row": 1, "col": 3},
+      {"row": 1, "col": 4},
+      {"row": 2, "col": 4},
+      {"row": 3, "col": 4},
+      {"row": 3, "col": 5},
+      {"row": 3, "col": 6},
+      {"row": 3, "col": 7},
+      {"row": 4, "col": 7},
+      {"row": 5, "col": 7},
+      {"row": 6, "col": 7},
+      {"row": 6, "col": 8},
+      {"row": 6, "col": 9},
+      {"row": 6, "col": 10},
+      {"row": 7, "col": 10},
+      {"row": 8, "col": 10}
+    ],
+    "initialGold": 200,
+    "baseHealth": 100,
+    "towerCost": 50,
+    "towerDamage": 25,
+    "towerRange": 2,
+    "towerAttackSpeed": 1000,
+    "waves": [
+      {
+        "monsters": [
+          {
+            "type": "normal",
+            "count": 5,
+            "interval": 1500,
+            "health": 100,
+            "speed": 1,
+            "goldReward": 20
+          }
+        ]
+      },
+      {
+        "monsters": [
+          {
+            "type": "normal",
+            "count": 8,
+            "interval": 1200,
+            "health": 100,
+            "speed": 1,
+            "goldReward": 20
+          }
+        ]
+      },
+      {
+        "monsters": [
+          {
+            "type": "normal",
+            "count": 5,
+            "interval": 1000,
+            "health": 100,
+            "speed": 1,
+            "goldReward": 20
+          },
+          {
+            "type": "fast",
+            "count": 3,
+            "interval": 800,
+            "health": 80,
+            "speed": 2,
+            "goldReward": 25
+          }
+        ]
+      },
+      {
+        "monsters": [
+          {
+            "type": "tank",
+            "count": 3,
+            "interval": 2000,
+            "health": 300,
+            "speed": 0.5,
+            "goldReward": 50
+          }
+        ]
+      }
+    ],
+    "createdAt": "2026-04-26T11:52:24.643Z",
+    "updatedAt": "2026-04-26T11:52:24.643Z"
+  }
+]
