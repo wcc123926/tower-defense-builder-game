@@ -3,6 +3,7 @@ import { api } from '../services/api';
 import GameBoard from './GameBoard';
 
 const CELL_SIZE = 50;
+const GRID_PADDING = 10;
 
 function Game({ level, onBackToMenu }) {
   const [gameState, setGameState] = useState('preparing');
@@ -18,10 +19,17 @@ function Game({ level, onBackToMenu }) {
   const [totalMonstersKilled, setTotalMonstersKilled] = useState(0);
   const [totalGoldEarned, setTotalGoldEarned] = useState(0);
   const [gameStartTime, setGameStartTime] = useState(null);
+  const [waveSpawnComplete, setWaveSpawnComplete] = useState(false);
 
   const monsterIdRef = useRef(0);
   const gameLoopRef = useRef(null);
   const waveSpawnRef = useRef(null);
+  const lastStateRef = useRef({
+    monsters: [],
+    towers: [],
+    gold: level.initialGold,
+    baseHealth: level.baseHealth
+  });
 
   const showToast = useCallback((message, type = 'info') => {
     setToast({ message, type });
@@ -44,9 +52,9 @@ function Game({ level, onBackToMenu }) {
       return;
     }
 
-    if (hasTower(row, col)) {
-      const tower = towers.find(t => t.row === row && t.col === col);
-      setSelectedTower(tower);
+    const existingTower = towers.find(t => t.row === row && t.col === col);
+    if (existingTower) {
+      setSelectedTower(selectedTower?.id === existingTower.id ? null : existingTower);
       return;
     }
 
@@ -67,14 +75,16 @@ function Game({ level, onBackToMenu }) {
 
     setTowers(prev => [...prev, newTower]);
     setGold(prev => prev - level.towerCost);
+    lastStateRef.current.towers = [...lastStateRef.current.towers, newTower];
+    lastStateRef.current.gold -= level.towerCost;
     showToast('防御塔建造成功！', 'success');
-  }, [gameState, isOnPath, hasTower, gold, level.towerCost, level.towerDamage, level.towerRange, level.towerAttackSpeed, towers, showToast]);
+  }, [gameState, isOnPath, towers, selectedTower, gold, level.towerCost, level.towerDamage, level.towerRange, level.towerAttackSpeed, showToast]);
 
   const getDistance = (pos1, pos2) => {
     return Math.sqrt(Math.pow(pos1.row - pos2.row, 2) + Math.pow(pos1.col - pos2.col, 2));
   };
 
-  const spawnMonster = useCallback((monsterConfig, totalInWave, spawnedInWave) => {
+  const spawnMonster = useCallback((monsterConfig) => {
     const startPos = level.path[0];
     
     const monster = {
@@ -87,13 +97,14 @@ function Game({ level, onBackToMenu }) {
       pathIndex: 0,
       row: startPos.row,
       col: startPos.col,
-      pixelX: startPos.col * CELL_SIZE + CELL_SIZE / 2,
-      pixelY: startPos.row * CELL_SIZE + CELL_SIZE / 2,
-      totalInWave,
-      spawnedInWave
+      progress: 0
     };
 
-    setMonsters(prev => [...prev, monster]);
+    setMonsters(prev => {
+      const newMonsters = [...prev, monster];
+      lastStateRef.current.monsters = newMonsters;
+      return newMonsters;
+    });
   }, [level.path]);
 
   const startWave = useCallback(() => {
@@ -102,6 +113,8 @@ function Game({ level, onBackToMenu }) {
     }
 
     const wave = level.waves[currentWave];
+    setWaveSpawnComplete(false);
+    
     let totalMonstersInWave = wave.monsters.reduce((sum, m) => sum + m.count, 0);
     let monstersSpawned = 0;
     let monsterTypeIndex = 0;
@@ -112,6 +125,7 @@ function Game({ level, onBackToMenu }) {
 
     const spawnNext = () => {
       if (monsterTypeIndex >= wave.monsters.length) {
+        setWaveSpawnComplete(true);
         return;
       }
 
@@ -120,7 +134,7 @@ function Game({ level, onBackToMenu }) {
       if (monstersOfCurrentTypeSpawned < monsterConfig.count) {
         monstersSpawned++;
         monstersOfCurrentTypeSpawned++;
-        spawnMonster(monsterConfig, totalMonstersInWave, monstersSpawned);
+        spawnMonster(monsterConfig);
         
         waveSpawnRef.current = setTimeout(spawnNext, monsterConfig.interval);
       } else {
@@ -129,6 +143,8 @@ function Game({ level, onBackToMenu }) {
         if (monsterTypeIndex < wave.monsters.length) {
           const nextConfig = wave.monsters[monsterTypeIndex];
           waveSpawnRef.current = setTimeout(spawnNext, nextConfig.interval);
+        } else {
+          setWaveSpawnComplete(true);
         }
       }
     };
@@ -140,152 +156,162 @@ function Game({ level, onBackToMenu }) {
     setGameState('playing');
     setGameStartTime(Date.now());
     setCurrentWave(0);
+    lastStateRef.current = {
+      monsters: [],
+      towers: [],
+      gold: level.initialGold,
+      baseHealth: level.baseHealth
+    };
     setTimeout(() => startWave(), 1000);
-  }, [startWave]);
+  }, [startWave, level.initialGold, level.baseHealth]);
 
   const getRemainingMonsters = useCallback(() => {
-    if (currentWave >= level.waves.length) return 0;
-    
-    const wave = level.waves[currentWave];
-    const totalInWave = wave.monsters.reduce((sum, m) => sum + m.count, 0);
-    const aliveInWave = monsters.filter(m => m.totalInWave === totalInWave).length;
-    
-    return aliveInWave;
-  }, [currentWave, level.waves, monsters]);
+    return monsters.filter(m => m.health > 0).length;
+  }, [monsters]);
 
   useEffect(() => {
     if (gameState !== 'playing') return;
 
     const gameLoop = () => {
       const now = Date.now();
+      let stateChanged = false;
+      
+      let currentMonsters = [...lastStateRef.current.monsters];
+      let currentTowers = [...lastStateRef.current.towers];
+      let currentGold = lastStateRef.current.gold;
+      let currentBaseHealth = lastStateRef.current.baseHealth;
+      let monstersKilledCount = 0;
+      let goldEarnedCount = 0;
+      let newAttackLines = [];
 
-      setMonsters(prevMonsters => {
-        let newMonsters = [...prevMonsters];
-        let monstersReachedBase = [];
-        let monstersKilled = [];
+      currentMonsters = currentMonsters.map(monster => {
+        if (monster.health <= 0) return monster;
 
-        newMonsters = newMonsters.map(monster => {
-          if (monster.health <= 0) return monster;
+        const targetPathIndex = monster.pathIndex + 1;
+        
+        if (targetPathIndex >= level.path.length) {
+          currentBaseHealth -= 10;
+          stateChanged = true;
+          return { ...monster, health: 0 };
+        }
 
-          const targetPathIndex = monster.pathIndex + 1;
-          
-          if (targetPathIndex >= level.path.length) {
-            monstersReachedBase.push(monster);
-            return { ...monster, health: 0 };
-          }
-
-          const target = level.path[targetPathIndex];
-          const targetPixelX = target.col * CELL_SIZE + CELL_SIZE / 2;
-          const targetPixelY = target.row * CELL_SIZE + CELL_SIZE / 2;
-
-          const dx = targetPixelX - monster.pixelX;
-          const dy = targetPixelY - monster.pixelY;
-          const distance = Math.sqrt(dx * dx + dy * dy);
-
-          const moveSpeed = monster.speed * 2;
-
-          if (distance <= moveSpeed) {
-            return {
-              ...monster,
-              pathIndex: targetPathIndex,
-              row: target.row,
-              col: target.col,
-              pixelX: targetPixelX,
-              pixelY: targetPixelY
-            };
-          }
-
-          const moveX = (dx / distance) * moveSpeed;
-          const moveY = (dy / distance) * moveSpeed;
-
+        const currentPos = level.path[monster.pathIndex];
+        const targetPos = level.path[targetPathIndex];
+        
+        const newProgress = monster.progress + monster.speed * 0.02;
+        
+        if (newProgress >= 1) {
           return {
             ...monster,
-            pixelX: monster.pixelX + moveX,
-            pixelY: monster.pixelY + moveY
+            pathIndex: targetPathIndex,
+            row: targetPos.row,
+            col: targetPos.col,
+            progress: 0
           };
+        }
+
+        const newRow = currentPos.row + (targetPos.row - currentPos.row) * newProgress;
+        const newCol = currentPos.col + (targetPos.col - currentPos.col) * newProgress;
+
+        return {
+          ...monster,
+          row: newRow,
+          col: newCol,
+          progress: newProgress
+        };
+      });
+
+      currentTowers = currentTowers.map(tower => {
+        if (now - tower.lastAttack < tower.attackSpeed) {
+          return tower;
+        }
+
+        const aliveMonsters = currentMonsters.filter(m => m.health > 0);
+        const monstersInRange = aliveMonsters.filter(monster => {
+          const monsterPos = {
+            row: monster.row,
+            col: monster.col
+          };
+          const towerPos = {
+            row: tower.row + 0.5,
+            col: tower.col + 0.5
+          };
+          
+          return getDistance(towerPos, monsterPos) <= tower.range;
         });
 
-        if (monstersReachedBase.length > 0) {
-          setBaseHealth(prev => {
-            const damage = monstersReachedBase.length * 10;
-            const newHealth = prev - damage;
+        if (monstersInRange.length === 0) return tower;
+
+        const targetMonster = monstersInRange.reduce((closest, monster) => {
+          return monster.pathIndex > closest.pathIndex ? monster : closest;
+        });
+
+        const towerCenterX = GRID_PADDING + (tower.col + 0.5) * CELL_SIZE;
+        const towerCenterY = GRID_PADDING + (tower.row + 0.5) * CELL_SIZE;
+        const monsterCenterX = GRID_PADDING + (targetMonster.col + 0.5) * CELL_SIZE;
+        const monsterCenterY = GRID_PADDING + (targetMonster.row + 0.5) * CELL_SIZE;
+
+        newAttackLines.push({
+          id: `${tower.id}-${now}`,
+          startX: towerCenterX,
+          startY: towerCenterY,
+          endX: monsterCenterX,
+          endY: monsterCenterY
+        });
+
+        currentMonsters = currentMonsters.map(m => {
+          if (m.id === targetMonster.id) {
+            const newHealth = m.health - tower.damage;
             if (newHealth <= 0) {
-              setGameState('defeat');
+              currentGold += m.goldReward;
+              goldEarnedCount += m.goldReward;
+              monstersKilledCount++;
+              stateChanged = true;
             }
-            return Math.max(0, newHealth);
-          });
-        }
-
-        newMonsters = newMonsters.filter(m => m.health > 0);
-
-        return newMonsters;
-      });
-
-      setTowers(prevTowers => {
-        const newAttackLines = [];
-
-        const updatedTowers = prevTowers.map(tower => {
-          if (now - tower.lastAttack < tower.attackSpeed) {
-            return tower;
+            return { ...m, health: newHealth };
           }
-
-          setMonsters(currentMonsters => {
-            const monstersInRange = currentMonsters.filter(monster => {
-              if (monster.health <= 0) return false;
-              
-              const monsterPos = {
-                row: monster.pixelY / CELL_SIZE,
-                col: monster.pixelX / CELL_SIZE
-              };
-              const towerPos = {
-                row: tower.row + 0.5,
-                col: tower.col + 0.5
-              };
-              
-              return getDistance(towerPos, monsterPos) <= tower.range;
-            });
-
-            if (monstersInRange.length === 0) return currentMonsters;
-
-            const targetMonster = monstersInRange.reduce((closest, monster) => {
-              return monster.pathIndex > closest.pathIndex ? monster : closest;
-            });
-
-            newAttackLines.push({
-              id: `${tower.id}-${now}`,
-              startX: (tower.col + 0.5) * CELL_SIZE,
-              startY: (tower.row + 0.5) * CELL_SIZE,
-              endX: targetMonster.pixelX,
-              endY: targetMonster.pixelY
-            });
-
-            return currentMonsters.map(m => {
-              if (m.id === targetMonster.id) {
-                const newHealth = m.health - tower.damage;
-                if (newHealth <= 0) {
-                  setGold(prev => prev + m.goldReward);
-                  setTotalGoldEarned(prev => prev + m.goldReward);
-                  setTotalMonstersKilled(prev => prev + 1);
-                }
-                return { ...m, health: newHealth };
-              }
-              return m;
-            });
-          });
-
-          return {
-            ...tower,
-            lastAttack: now
-          };
+          return m;
         });
 
-        if (newAttackLines.length > 0) {
-          setAttackLines(newAttackLines);
-          setTimeout(() => setAttackLines([]), 300);
-        }
-
-        return updatedTowers;
+        return {
+          ...tower,
+          lastAttack: now
+        };
       });
+
+      currentMonsters = currentMonsters.filter(m => m.health > 0);
+
+      if (currentBaseHealth !== lastStateRef.current.baseHealth) {
+        setBaseHealth(currentBaseHealth);
+        if (currentBaseHealth <= 0) {
+          setGameState('defeat');
+        }
+      }
+
+      if (currentGold !== lastStateRef.current.gold) {
+        setGold(currentGold);
+        setTotalGoldEarned(prev => prev + goldEarnedCount);
+      }
+
+      if (monstersKilledCount > 0) {
+        setTotalMonstersKilled(prev => prev + monstersKilledCount);
+      }
+
+      lastStateRef.current = {
+        monsters: currentMonsters,
+        towers: currentTowers,
+        gold: currentGold,
+        baseHealth: currentBaseHealth
+      };
+
+      if (JSON.stringify(currentMonsters) !== JSON.stringify(monsters)) {
+        setMonsters(currentMonsters);
+      }
+
+      if (newAttackLines.length > 0) {
+        setAttackLines(newAttackLines);
+        setTimeout(() => setAttackLines([]), 200);
+      }
 
       gameLoopRef.current = requestAnimationFrame(gameLoop);
     };
@@ -297,14 +323,14 @@ function Game({ level, onBackToMenu }) {
         cancelAnimationFrame(gameLoopRef.current);
       }
     };
-  }, [gameState, level.path]);
+  }, [gameState, level.path, monsters]);
 
   useEffect(() => {
     if (gameState !== 'playing') return;
 
     const aliveMonsters = monsters.filter(m => m.health > 0);
     
-    if (aliveMonsters.length === 0 && gameState === 'playing') {
+    if (aliveMonsters.length === 0 && waveSpawnComplete) {
       if (currentWave < level.waves.length - 1) {
         setTimeout(() => {
           setCurrentWave(prev => prev + 1);
@@ -313,7 +339,7 @@ function Game({ level, onBackToMenu }) {
         setGameState('victory');
       }
     }
-  }, [monsters, currentWave, level.waves.length, gameState]);
+  }, [monsters, currentWave, level.waves.length, gameState, waveSpawnComplete]);
 
   useEffect(() => {
     if (gameState === 'playing' && currentWave > 0) {
@@ -430,6 +456,7 @@ function Game({ level, onBackToMenu }) {
           attackLines={attackLines}
           onCellClick={handleCellClick}
           cellSize={CELL_SIZE}
+          gridPadding={GRID_PADDING}
         />
       </div>
 

@@ -7,7 +7,8 @@ function GameBoard({
   selectedTower, 
   attackLines,
   onCellClick,
-  cellSize 
+  cellSize,
+  gridPadding 
 }) {
   const { cols, rows, grid, path, entry, base } = level;
 
@@ -19,9 +20,17 @@ function GameBoard({
     
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
+        const towerCenter = {
+          row: selectedTower.row + 0.5,
+          col: selectedTower.col + 0.5
+        };
+        const cellCenter = {
+          row: r + 0.5,
+          col: c + 0.5
+        };
         const distance = Math.sqrt(
-          Math.pow(r - selectedTower.row, 2) + 
-          Math.pow(c - selectedTower.col, 2)
+          Math.pow(towerCenter.row - cellCenter.row, 2) + 
+          Math.pow(towerCenter.col - cellCenter.col, 2)
         );
         if (distance <= range) {
           cells.add(`${r}-${c}`);
@@ -54,13 +63,22 @@ function GameBoard({
 
   const aliveMonsters = monsters.filter(m => m.health > 0);
 
+  const getMonsterPixelPosition = (monster) => {
+    return {
+      x: gridPadding + (monster.col + 0.5) * cellSize,
+      y: gridPadding + (monster.row + 0.5) * cellSize
+    };
+  };
+
   return (
-    <div className="game-board">
+    <div className="game-board" style={{ position: 'relative' }}>
       <div 
         className="grid"
         style={{
           gridTemplateColumns: `repeat(${cols}, ${cellSize}px)`,
-          gridTemplateRows: `repeat(${rows}, ${cellSize}px)`
+          gridTemplateRows: `repeat(${rows}, ${cellSize}px)`,
+          padding: gridPadding,
+          position: 'relative'
         }}
       >
         {grid.map((row, rowIndex) =>
@@ -86,29 +104,38 @@ function GameBoard({
         )}
       </div>
 
-      {aliveMonsters.map(monster => (
-        <div
-          key={monster.id}
-          className="monster"
-          style={{
-            left: monster.pixelX - 15,
-            top: monster.pixelY - 15,
-            position: 'absolute'
-          }}
-        >
-          <div className={`monster-body ${monster.type}`}>
-            <div className="monster-health-bar">
-              <div 
-                className="monster-health-fill"
-                style={{ width: `${(monster.health / monster.maxHealth) * 100}%` }}
-              />
+      {aliveMonsters.map(monster => {
+        const pos = getMonsterPixelPosition(monster);
+        const healthPercent = Math.max(0, (monster.health / monster.maxHealth) * 100);
+        
+        return (
+          <div
+            key={monster.id}
+            className="monster"
+            style={{
+              left: pos.x - 15,
+              top: pos.y - 15,
+              position: 'absolute',
+              zIndex: 100
+            }}
+          >
+            <div className={`monster-body ${monster.type}`}>
+              <div className="monster-health-bar">
+                <div 
+                  className="monster-health-fill"
+                  style={{ 
+                    width: `${healthPercent}%`,
+                    backgroundColor: healthPercent > 60 ? '#00ff88' : healthPercent > 30 ? '#ffd700' : '#ff4757'
+                  }}
+                />
+              </div>
+              {monster.type === 'normal' && '👾'}
+              {monster.type === 'fast' && '🦇'}
+              {monster.type === 'tank' && '🐙'}
             </div>
-            {monster.type === 'normal' && '👾'}
-            {monster.type === 'fast' && '🦇'}
-            {monster.type === 'tank' && '🐙'}
           </div>
-        </div>
-      ))}
+        );
+      })}
 
       {attackLines.map(line => {
         const dx = line.endX - line.startX;
@@ -123,9 +150,13 @@ function GameBoard({
             style={{
               left: line.startX,
               top: line.startY,
-              width: length,
+              width: Math.max(length, 1),
               transform: `rotate(${angle}deg)`,
-              position: 'absolute'
+              position: 'absolute',
+              zIndex: 90,
+              height: '3px',
+              background: 'linear-gradient(90deg, #ffd700, #ff6b6b)',
+              boxShadow: '0 0 10px #ffd700'
             }}
           />
         );
@@ -135,10 +166,14 @@ function GameBoard({
         <div
           className="range-indicator"
           style={{
-            left: (selectedTower.col + 0.5) * cellSize - selectedTower.range * cellSize,
-            top: (selectedTower.row + 0.5) * cellSize - selectedTower.range * cellSize,
+            left: gridPadding + (selectedTower.col + 0.5) * cellSize - selectedTower.range * cellSize,
+            top: gridPadding + (selectedTower.row + 0.5) * cellSize - selectedTower.range * cellSize,
             width: selectedTower.range * 2 * cellSize,
-            height: selectedTower.range * 2 * cellSize
+            height: selectedTower.range * 2 * cellSize,
+            zIndex: 10,
+            border: '2px dashed rgba(255, 215, 0, 0.6)',
+            backgroundColor: 'rgba(255, 215, 0, 0.1)',
+            borderRadius: '50%'
           }}
         />
       )}
