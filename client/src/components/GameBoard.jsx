@@ -12,6 +12,13 @@ function GameBoard({
 }) {
   const { cols, rows, grid, path, entry, base } = level;
 
+  const getCellPixelCenter = (row, col) => {
+    return {
+      x: gridPadding + col * cellSize + cellSize / 2,
+      y: gridPadding + row * cellSize + cellSize / 2
+    };
+  };
+
   const selectedTowerRangeCells = useMemo(() => {
     if (!selectedTower) return new Set();
     
@@ -63,22 +70,16 @@ function GameBoard({
 
   const aliveMonsters = monsters.filter(m => m.health > 0);
 
-  const getMonsterPixelPosition = (monster) => {
-    return {
-      x: gridPadding + (monster.col + 0.5) * cellSize,
-      y: gridPadding + (monster.row + 0.5) * cellSize
-    };
-  };
-
   return (
-    <div className="game-board" style={{ position: 'relative' }}>
+    <div className="game-board" style={{ position: 'relative', display: 'inline-block' }}>
       <div 
         className="grid"
         style={{
           gridTemplateColumns: `repeat(${cols}, ${cellSize}px)`,
           gridTemplateRows: `repeat(${rows}, ${cellSize}px)`,
           padding: gridPadding,
-          position: 'relative'
+          position: 'relative',
+          display: 'grid'
         }}
       >
         {grid.map((row, rowIndex) =>
@@ -105,7 +106,6 @@ function GameBoard({
       </div>
 
       {aliveMonsters.map(monster => {
-        const pos = getMonsterPixelPosition(monster);
         const healthPercent = Math.max(0, (monster.health / monster.maxHealth) * 100);
         
         return (
@@ -113,10 +113,11 @@ function GameBoard({
             key={monster.id}
             className="monster"
             style={{
-              left: pos.x - 15,
-              top: pos.y - 15,
+              left: monster.pixelX - 15,
+              top: monster.pixelY - 15,
               position: 'absolute',
-              zIndex: 100
+              zIndex: 100,
+              pointerEvents: 'none'
             }}
           >
             <div className={`monster-body ${monster.type}`}>
@@ -125,7 +126,8 @@ function GameBoard({
                   className="monster-health-fill"
                   style={{ 
                     width: `${healthPercent}%`,
-                    backgroundColor: healthPercent > 60 ? '#00ff88' : healthPercent > 30 ? '#ffd700' : '#ff4757'
+                    backgroundColor: healthPercent > 60 ? '#00ff88' : healthPercent > 30 ? '#ffd700' : '#ff4757',
+                    transition: 'width 0.15s ease, background-color 0.15s ease'
                   }}
                 />
               </div>
@@ -151,12 +153,14 @@ function GameBoard({
               left: line.startX,
               top: line.startY,
               width: Math.max(length, 1),
+              height: '3px',
               transform: `rotate(${angle}deg)`,
+              transformOrigin: '0 50%',
               position: 'absolute',
               zIndex: 90,
-              height: '3px',
               background: 'linear-gradient(90deg, #ffd700, #ff6b6b)',
-              boxShadow: '0 0 10px #ffd700'
+              boxShadow: '0 0 10px #ffd700, 0 0 20px rgba(255, 215, 0, 0.5)',
+              pointerEvents: 'none'
             }}
           />
         );
@@ -170,10 +174,12 @@ function GameBoard({
             top: gridPadding + (selectedTower.row + 0.5) * cellSize - selectedTower.range * cellSize,
             width: selectedTower.range * 2 * cellSize,
             height: selectedTower.range * 2 * cellSize,
+            position: 'absolute',
             zIndex: 10,
-            border: '2px dashed rgba(255, 215, 0, 0.6)',
+            border: '2px dashed rgba(255, 215, 0, 0.7)',
             backgroundColor: 'rgba(255, 215, 0, 0.1)',
-            borderRadius: '50%'
+            borderRadius: '50%',
+            pointerEvents: 'none'
           }}
         />
       )}
